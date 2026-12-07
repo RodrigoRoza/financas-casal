@@ -8,7 +8,26 @@
 <link rel="stylesheet" href="styles/base.css">
 <link rel="stylesheet" href="styles/app.css">
 </head>
-<body><div class="app">
+<body><div id="gateOverlay" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+<div class="gate-box">
+<span class="gate-pill">Acesso restrito</span>
+<h1 id="gateTitle">Financas do Casal</h1>
+<p>App privado. Entre com a conta Google autorizada para ver os dados.</p>
+<button class="btn gate-cta" id="gateEnter" type="button">Entrar com Google</button>
+<p class="gate-note">Primeiro acesso neste aparelho? E preciso colar a configuracao do Firebase na tela de ajustes.</p>
+</div>
+</div>
+<style>
+html.gate-on { overflow: hidden; }
+#gateOverlay { position: fixed; inset: 0; z-index: 9000; background: var(--bg, #0F1419); display: flex; align-items: center; justify-content: center; padding: 24px; overflow: auto; }
+#gateOverlay[hidden] { display: none !important; }
+.gate-box { width: 100%; max-width: 420px; background: var(--surface, #1A212B); border: 1px solid var(--border, #2A3441); border-radius: 16px; padding: 24px; text-align: center; }
+.gate-pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(123,160,91,.45); color: var(--accent-light, #7BA05B); margin-bottom: 12px; }
+.gate-box h1 { margin: 0 0 8px; font-size: 20px; }
+.gate-box p { margin: 0 0 16px; font-size: 14px; color: var(--text-muted, #9AA5B1); }
+.gate-cta { width: 100%; }
+.gate-note { font-size: 12px !important; margin: 14px 0 0 !important; }
+</style><div class="app">
 <header class="app-header">
 <div>
 <span class="eyebrow-pill" id="monthPill">Mês de referência</span>
@@ -415,5 +434,6 @@ Metas
 <p class="shell-footer-line" style="margin-top:8px">Finanças do Casal · Rodrigo &amp; Brenda · dados locais</p>
 </div>
 <script type="module" src="src/app.js"></script>
+<script type="module" src="src/gate.js"></script>
 </body>
 </html>
