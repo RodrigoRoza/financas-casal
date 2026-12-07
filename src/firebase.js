@@ -7,6 +7,8 @@ const COLLECTIONS = ["despesas", "compras", "metas", "flash"];
 
 var ctx = null;
 
+var CFG_APPCHECK_KEY = "";
+
 export async function coupleId(code) {
   var norm = String(code || "").trim().toLowerCase().replace(/\s+/g, "");
   var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(norm));
@@ -19,7 +21,8 @@ function loadSdk() {
   return Promise.all([
     import(SDK + "/firebase-app.js"),
     import(SDK + "/firebase-auth.js"),
-    import(SDK + "/firebase-firestore.js")
+    import(SDK + "/firebase-firestore.js"),
+    import(SDK + "/firebase-app-check.js")
   ]);
 }
 
@@ -51,10 +54,19 @@ async function boot(cfg) {
   var mods;
   try { mods = await loadSdk(); }
   catch (e) { throw new Error("Nao foi possivel carregar o Firebase. Verifique a internet."); }
-  var appMod = mods[0], authMod = mods[1], fsMod = mods[2];
+  var appMod = mods[0], authMod = mods[1], fsMod = mods[2], acMod = mods[3];
   var name = "financas-" + (cfg.projectId || "app");
   var app = appMod.getApps().filter(function (a) { return a.name === name; })[0]
     || appMod.initializeApp(cfg, name);
+  try {
+    if (CFG_APPCHECK_KEY) {
+      acMod.initializeAppCheck(app, {
+        provider: new acMod.ReCaptchaEnterpriseProvider(CFG_APPCHECK_KEY),
+        isTokenAutoRefreshEnabled: true
+      });
+    }
+  } catch (e) {}
+
   var auth = authMod.getAuth(app);
   var db;
   try {
