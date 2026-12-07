@@ -1,5 +1,5 @@
 import { fmtBRL, fmtPct, r2, uid, KEY, defaults, calc } from "./core.js";
-import { connect as fbConnect, push as fbPush, disconnect as fbDisconnect } from "./firebase.js";
+import { connect as fbConnect, push as fbPush, disconnect as fbDisconnect, resume as fbResume } from "./firebase.js";
 
 (function () {
 "use strict";
@@ -626,7 +626,7 @@ var pass = $("fbPass").value;
 var who = segVal("cfgUser") || "Rodrigo";
 if (!c.apiKey || !c.projectId || !c.appId) { toast("Preencha apiKey, projectId e appId."); return; }
 if (!code) { toast("Informe o codigo do casal."); return; }
-if (!email || !pass) { toast("Informe e-mail e senha do Firebase."); return; }
+if (mode !== "google" && (!email || !pass)) { toast("Informe e-mail e senha, ou use o botao do Google."); return; }
 try {
 localStorage.setItem(FB_KEY, JSON.stringify({ apiKey: c.apiKey, authDomain: c.authDomain, projectId: c.projectId, appId: c.appId, storageBucket: c.storageBucket, coupleCode: code, user: who, email: email }));
 } catch (err) {}
@@ -653,6 +653,7 @@ toast(err && err.message ? err.message : "Falha ao conectar.");
 
 $("btnFbConnect").addEventListener("click", function () { doSync("in"); });
 $("btnFbCreate").addEventListener("click", function () { doSync("up"); });
+$("btnFbGoogle").addEventListener("click", function () { doSync("google"); });
 $("btnFbDisconnect").addEventListener("click", function () {
 try { localStorage.removeItem(FB_KEY); } catch (e) {}
 fillFbForm();
@@ -662,6 +663,22 @@ toast("Configuração do Firebase removida. Seus dados continuam no aparelho.");
 });
 initSync();
 $("btnFbDisconnect").addEventListener("click", function () { try { fbDisconnect(); } catch (e) {} });
+var savedFb = fbCfg();
+if (savedFb && savedFb.apiKey && savedFb.projectId && savedFb.appId && savedFb.coupleCode) {
+fbResume(
+{ config: { apiKey: savedFb.apiKey, authDomain: savedFb.authDomain, projectId: savedFb.projectId, appId: savedFb.appId, storageBucket: savedFb.storageBucket }, coupleCode: savedFb.coupleCode },
+{
+onStatus: function (kind, text) {
+if (kind === "ok") setSync("ok", "Sincronizado");
+else if (kind === "err" || kind === "error") setSync("err", text || "Erro de conexao");
+},
+onState: applyRemote,
+getLocalState: function () { return state; }
+}
+).then(function (ok) {
+if (ok) toast("Sessao restaurada.");
+}).catch(function () {});
+}
 
 // ---------- Init ----------
 state = load();

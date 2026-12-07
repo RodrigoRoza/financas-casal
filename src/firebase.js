@@ -1,5 +1,6 @@
 /* src/firebase.js
    Sincronizacao em tempo real com o Firestore.
+   Dois modos de login: e-mail/senha e Google.
    A configuracao vem da tela de ajustes do app — nenhuma credencial no codigo. */
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2";
@@ -26,57 +27,52 @@ function traduzErro(e) {
   var c = (e && e.code) || "";
   if (c === "auth/invalid-credential") return "E-mail ou senha incorretos.";
   if (c === "auth/wrong-password") return "E-mail ou senha incorretos.";
-  if (c === "auth/user-not-found") return "Conta nao encontrada. Use Criar conta.";
+  if (c === "auth/user-not-found") return "Conta nao encontrada. Use Criar conta ou o Google.";
   if (c === "auth/email-already-in-use") return "Este e-mail ja tem conta. Use Entrar.";
   if (c === "auth/weak-password") return "Senha muito curta (minimo 6 caracteres).";
   if (c === "auth/invalid-email") return "E-mail invalido.";
-  if (c === "auth/operation-not-allowed") return "Ative o login por e-mail/senha no console do Firebase.";
+  if (c === "auth/operation-not-allowed") return "Ative este metodo de login no console do Firebase.";
   if (c === "auth/network-request-failed") return "Sem conexao com a internet.";
+  if (c === "auth/unauthorized-domain") return "Dominio nao autorizado. Abra por localhost:5500 ou cadastre o dominio em Authentication.";
+  if (c === "auth/popup-blocked") return "O navegador bloqueou a janela do Google. Permita pop-ups e tente de novo.";
+  if (c === "auth/popup-closed-by-user") return "Janela do Google fechada antes de concluir.";
+  if (c === "auth/cancelled-popup-request") return "";
+  if (c === "auth/account-exists-with-different-credential") return "Este e-mail ja existe com senha. Entre com e-mail e senha.";
+  if (c === "auth/configuration-not-found") return "Projeto do Firebase nao encontrado. Confira apiKey e projectId.";
   return (e && e.message) || "Falha ao conectar.";
 }
 
 export function isReady() { return !!(ctx && ctx.ready); }
 
-export async function connect(opts, handlers) {
-  handlers = handlers || {};
-  var onStatus = handlers.onStatus || function () {};
-  var onState = handlers.onState || function () {};
-  var getLocal = handlers.getLocalState || function () { return null; };
-
-  onStatus("connecting", "Conectando");
-
+async function boot(cfg) {
   var mods;
   try { mods = await loadSdk(); }
   catch (e) { throw new Error("Nao foi possivel carregar o Firebase. Verifique a internet."); }
-
   var appMod = mods[0], authMod = mods[1], fsMod = mods[2];
-  var cfg = opts.config || {};
   var name = "financas-" + (cfg.projectId || "app");
-
   var app = appMod.getApps().filter(function (a) { return a.name === name; })[0]
     || appMod.initializeApp(cfg, name);
   var auth = authMod.getAuth(app);
-
   var db;
   try {
     db = fsMod.initializeFirestore(app, {
       localCache: fsMod.persistentLocalCache({ tabManager: fsMod.persistentMultipleTabManager() })
     });
-  } catch (e) {
-    db = fsMod.getFirestore(app);
-  }
+  } catch (e) { db = fsMod.getFirestore(app); }
+  return { authMod: authMod, fsMod: fsMod, app: app, auth: auth, db: db };
+}
 
-  try {
-    if (opts.mode === "up") await authMod.createUserWithEmailAndPassword(auth, opts.email, opts.password);
-    else await authMod.signInWithEmailAndPassword(auth, opts.email, opts.password);
-  } catch (e) {
-    throw new Error(traduzErro(e));
-  }
+async function attach(env, coupleCode, handlers) {
+  handlers = handlers || {};
+  var onStatus = handlers.onStatus || function () {};
+  var onState = handlers.onState || function () {};
+  var getLocal = handlers.getLocalState || function () { return null; };
+  var fsMod = env.fsMod;
 
-  var cid = await coupleId(opts.coupleCode);
+  var cid = await coupleId(coupleCode);
   var base = "casais/" + cid;
 
-  ctx = { app: app, auth: auth, db: db, fs: fsMod, base: base, ids: {}, ready: false, unsubs: [] };
+  ctx = { auth: env.auth, db: env.db, fs: fsMod, base: base, ids: {}, ready: false, unsubs: [] };
 
   var data = { despesas: [], compras: [], metas: [], flash: [] };
   var seen = { despesas: false, compras: false, metas: false, flash: false, config: false };
@@ -114,7 +110,7 @@ export async function connect(opts, handlers) {
   }
 
   function listen(col) {
-    return fsMod.onSnapshot(fsMod.collection(db, base, col), function (snap) {
+    return fsMod.onSnapshot(fsMod.collection(env.db, base, col), function (snap) {
       var arr = [];
       snap.forEach(function (d) {
         var v = d.data() || {};
@@ -139,7 +135,7 @@ export async function connect(opts, handlers) {
     listen("compras"),
     listen("metas"),
     listen("flash"),
-    fsMod.onSnapshot(fsMod.doc(db, base, "config", "main"), function (d) {
+    fsMod.onSnapshot(fsMod.doc(env.db, base, "config", "main"), function (d) {
       conf = d.exists() ? d.data() : null;
       seen.config = true;
       emit();
@@ -149,6 +145,55 @@ export async function connect(opts, handlers) {
   ctx.ready = true;
   onStatus("ok", "Sincronizado");
   return ctx;
+}
+
+export async function connect(opts, handlers) {
+  handlers = handlers || {};
+  var onStatus = handlers.onStatus || function () {};
+  onStatus("connecting", "Conectando");
+
+  var cfg = opts.config || {};
+  var env = await boot(cfg);
+
+  try {
+    if (opts.mode === "google") {
+      var provider = new env.authMod.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      try {
+        await env.authMod.signInWithPopup(env.auth, provider);
+      } catch (pe) {
+        var pc = (pe && pe.code) || "";
+        if (pc === "auth/popup-blocked" || pc === "auth/operation-not-supported-in-this-environment") {
+          await env.authMod.signInWithRedirect(env.auth, provider);
+          return new Promise(function () {});
+        }
+        throw pe;
+      }
+    } else if (opts.mode === "up") {
+      await env.authMod.createUserWithEmailAndPassword(env.auth, opts.email, opts.password);
+    } else {
+      await env.authMod.signInWithEmailAndPassword(env.auth, opts.email, opts.password);
+    }
+  } catch (e) {
+    var msg = traduzErro(e);
+    throw new Error(msg || "Login cancelado.");
+  }
+
+  return attach(env, opts.coupleCode, handlers);
+}
+
+export async function resume(opts, handlers) {
+  handlers = handlers || {};
+  var onStatus = handlers.onStatus || function () {};
+  if (!opts || !opts.config || !opts.config.apiKey) return false;
+  var env;
+  try { env = await boot(opts.config); } catch (e) { return false; }
+  var cred = null;
+  try { cred = await env.authMod.getRedirectResult(env.auth); } catch (e) { return false; }
+  if (!cred || !cred.user) return false;
+  onStatus("connecting", "Conectando");
+  await attach(env, opts.coupleCode, handlers);
+  return true;
 }
 
 export async function push(local) {
