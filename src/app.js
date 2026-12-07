@@ -644,7 +644,8 @@ getLocalState: function () { return state; },
 onMigrated: function () { toast("Seus lancamentos foram enviados para a nuvem."); }
 }
 ).then(function () {
-toast("Conectado. Sincronizando em tempo real.");
+try { var pd = $("dlgConfig"); if (pd.close) pd.close(); else pd.removeAttribute("open"); } catch (e) {}
+$("fbPass").value = "";toast("Conectado. Sincronizando em tempo real.");
 }).catch(function (err) {
 setSync("err", "Erro de conexao");
 toast(err && err.message ? err.message : "Falha ao conectar.");
