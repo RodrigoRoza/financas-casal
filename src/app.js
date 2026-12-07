@@ -1,4 +1,5 @@
 import { fmtBRL, fmtPct, r2, uid, KEY, defaults, calc } from "./core.js";
+import { connect as fbConnect, push as fbPush, disconnect as fbDisconnect } from "./firebase.js";
 
 (function () {
 "use strict";
@@ -23,6 +24,7 @@ var save = function (msg) {
 try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
 if (msg) toast(msg);
 render();
+if (!applyingRemote) { try { fbPush(state).catch(function () {}); } catch (e) {} }
 };
 
 // ---------- Toast ----------
@@ -572,6 +574,7 @@ $("fbProjectId").value = c.projectId || "";
 $("fbAppId").value = c.appId || "";
 $("fbBucket").value = c.storageBucket || "";
 $("fbCoupleCode").value = c.coupleCode || "";
+$("fbEmail").value = c.email || "";
 segSet("cfgUser", (c.user || "Rodrigo"));
 };
 var initSync = function () {
@@ -584,24 +587,72 @@ setSync("idle", "Não configurado");
 }
 };
 $("btnSettings").addEventListener("click", fillFbForm);
-$("btnFbConnect").addEventListener("click", function () {
+var applyingRemote = false;
+
+var applyRemote = function (remote) {
+if (!remote) return;
+applyingRemote = true;
+try {
+if (Array.isArray(remote.despesas)) state.despesas = remote.despesas;
+if (Array.isArray(remote.compras)) state.compras = remote.compras;
+if (Array.isArray(remote.objetivos)) state.objetivos = remote.objetivos;
+if (Array.isArray(remote.historico)) state.historico = remote.historico;
+var g = remote.config;
+if (g) {
+if (typeof g.salarioRodrigo === "number" && g.salarioRodrigo > 0) state.salarios.rod = g.salarioRodrigo;
+if (typeof g.salarioBrenda === "number" && g.salarioBrenda > 0) state.salarios.bre = g.salarioBrenda;
+if (typeof g.mesReferencia === "string" && g.mesReferencia) state.mes = g.mesReferencia;
+if (typeof g.reservaAcumulada === "number") state.reserva = g.reservaAcumulada;
+if (typeof g.flashRodrigo === "number") state.flash.rod = g.flashRodrigo;
+if (typeof g.flashBrenda === "number") state.flash.bre = g.flashBrenda;
+if (typeof g.gastoAlimentacao === "number") state.gastoAlim = g.gastoAlimentacao;
+}
+} finally { applyingRemote = false; }
+try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (err) {}
+render();
+};
+
+var doSync = function (mode) {
 var c = {
 apiKey: $("fbApiKey").value.trim(),
 authDomain: $("fbAuthDomain").value.trim(),
 projectId: $("fbProjectId").value.trim(),
 appId: $("fbAppId").value.trim(),
-storageBucket: $("fbBucket").value.trim(),
-coupleCode: $("fbCoupleCode").value.trim(),
-user: segVal("cfgUser") || "Rodrigo"
+storageBucket: $("fbBucket").value.trim()
 };
-if (!c.apiKey || !c.projectId || !c.appId || !c.coupleCode) {
-toast("Preencha apiKey, projectId, appId e o código do casal.");
-return;
+var code = $("fbCoupleCode").value.trim();
+var email = $("fbEmail").value.trim();
+var pass = $("fbPass").value;
+var who = segVal("cfgUser") || "Rodrigo";
+if (!c.apiKey || !c.projectId || !c.appId) { toast("Preencha apiKey, projectId e appId."); return; }
+if (!code) { toast("Informe o codigo do casal."); return; }
+if (!email || !pass) { toast("Informe e-mail e senha do Firebase."); return; }
+try {
+localStorage.setItem(FB_KEY, JSON.stringify({ apiKey: c.apiKey, authDomain: c.authDomain, projectId: c.projectId, appId: c.appId, storageBucket: c.storageBucket, coupleCode: code, user: who, email: email }));
+} catch (err) {}
+setSync("warn", "Conectando...");
+fbConnect(
+{ config: c, email: email, password: pass, mode: mode, coupleCode: code, user: who },
+{
+onStatus: function (kind, text) {
+if (kind === "ok") { setSync("ok", "Sincronizado"); $("footerSync").textContent = "Sincronizado em tempo real entre os aparelhos."; }
+else if (kind === "connecting") setSync("warn", "Conectando...");
+else { setSync("err", text || "Erro de conexao"); $("footerSync").textContent = "Dados salvos apenas neste dispositivo."; }
+},
+onState: applyRemote,
+getLocalState: function () { return state; },
+onMigrated: function () { toast("Seus lancamentos foram enviados para a nuvem."); }
 }
-try { localStorage.setItem(FB_KEY, JSON.stringify(c)); } catch (e) {}
-setSync("warn", "Modo local — sem conexão com a nuvem");
-toast("Configuração salva neste aparelho. A conexão com a nuvem será ativada na próxima etapa.");
+).then(function () {
+toast("Conectado. Sincronizando em tempo real.");
+}).catch(function (err) {
+setSync("err", "Erro de conexao");
+toast(err && err.message ? err.message : "Falha ao conectar.");
 });
+};
+
+$("btnFbConnect").addEventListener("click", function () { doSync("in"); });
+$("btnFbCreate").addEventListener("click", function () { doSync("up"); });
 $("btnFbDisconnect").addEventListener("click", function () {
 try { localStorage.removeItem(FB_KEY); } catch (e) {}
 fillFbForm();
@@ -610,6 +661,7 @@ $("footerSync").textContent = "Dados salvos apenas neste dispositivo.";
 toast("Configuração do Firebase removida. Seus dados continuam no aparelho.");
 });
 initSync();
+$("btnFbDisconnect").addEventListener("click", function () { try { fbDisconnect(); } catch (e) {} });
 
 // ---------- Init ----------
 state = load();
