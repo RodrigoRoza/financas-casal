@@ -12,6 +12,9 @@ if (text != null) n.textContent = text;
 return n;
 };
 
+var bind = function (id, fn) { var n = $(id); if (n) n.addEventListener("click", fn); };
+var val = function (id) { var n = $(id); return n ? String(n.value || "").trim() : ""; };
+var setVal = function (id, v) { var n = $(id); if (n) n.value = v; };
 var state = null;
 var load = function () {
 try {
@@ -29,6 +32,7 @@ if (!applyingRemote) { try { fbPush(state).catch(function () {}); } catch (e) {}
 
 // ---------- Toast ----------
 var toastTimer = null;
+var flashTimer = null;
 var toast = function (msg) {
 var t = $("toast");
 t.textContent = msg;
@@ -53,17 +57,22 @@ d.querySelectorAll("[data-close]").forEach(function (b) {
 b.addEventListener("click", function () { closeDlg(d); });
 });
 });
+var confirmYes = null;
 var confirmAction = function (msg, title, onYes) {
 $("dlgConfTitle").textContent = title || "Confirmar";
 $("dlgConfMsg").textContent = msg;
-var d = $("dlgConfirm");
-var yes = $("dlgConfYes"), no = $("dlgConfNo");
-var newYes = yes.cloneNode(true);
-yes.parentNode.replaceChild(newYes, yes);
-newYes.addEventListener("click", function () { closeDlg(d); onYes(); });
-no.onclick = function () { closeDlg(d); };
+confirmYes = onYes || null;
 openDlg("dlgConfirm");
 };
+var confYesBtn = $("dlgConfYes");
+if (confYesBtn) confYesBtn.addEventListener("click", function () {
+var fn = confirmYes;
+confirmYes = null;
+closeDlg($("dlgConfirm"));
+if (fn) fn();
+});
+var confNoBtn = $("dlgConfNo");
+if (confNoBtn) confNoBtn.addEventListener("click", function () { confirmYes = null; closeDlg($("dlgConfirm")); });
 
 // ---------- Render: Resumo ----------
 var renderResumo = function (c) {
@@ -257,9 +266,9 @@ ap.appendChild(res);
 
 // ---------- Render: Flash ----------
 var renderFlash = function (c) {
-if (document.activeElement !== $("flashR")) $("flashR").value = state.flash.rod;
-if (document.activeElement !== $("flashB")) $("flashB").value = state.flash.bre;
-if (document.activeElement !== $("gastoAlim")) $("gastoAlim").value = state.gastoAlim;
+if (document.activeElement !== $("flashR")) $("flashR").value = state.flash.rod || "";
+if (document.activeElement !== $("flashB")) $("flashB").value = state.flash.bre || "";
+if (document.activeElement !== $("gastoAlim")) $("gastoAlim").value = state.gastoAlim || "";
 $("flashTotal").textContent = fmtBRL(c.flashTotal);
 $("flashDiff").textContent = fmtBRL(c.diff);
 $("flashPctR").textContent = (c.fR * 100).toFixed(2);
@@ -303,7 +312,7 @@ hist.appendChild(item);
 // ---------- Render: Metas ----------
 var renderMetas = function (c) {
 $("resMeta").textContent = fmtBRL(c.reservaMeta);
-if (document.activeElement !== $("resAcumulado")) $("resAcumulado").value = state.reserva;
+if (document.activeElement !== $("resAcumulado")) $("resAcumulado").value = state.reserva || "";
 $("resFalta").textContent = fmtBRL(c.reservaFalta);
 var pctRes = c.reservaMeta > 0 ? Math.min(100, ((Number(state.reserva) || 0) / c.reservaMeta) * 100) : 0;
 $("resBar").style.width = pctRes.toFixed(2) + "%";
@@ -343,12 +352,7 @@ card.appendChild(bar);
 card.appendChild(el("div", "helper", fmtPct(pct) + " concluído"));
 var addBtn = el("button", "btn secondary small block", "+ Guardar mais");
 addBtn.style.marginTop = "8px";
-addBtn.addEventListener("click", function () {
-var v = Number(prompt("Quanto guardar agora em “" + o.nome + "” (R$)?", "100"));
-if (!v || v <= 0) return;
-o.guardado = r2(o.guardado + v);
-save("Valor guardado em " + o.nome + ".");
-});
+addBtn.addEventListener("click", function () { openGuardar(o.id); });
 card.appendChild(addBtn);
 list.appendChild(card);
 });
@@ -384,26 +388,14 @@ var render = renderAll;
 // ---------- Tabs ----------
 var switchTab = function (name) {
 document.querySelectorAll(".tab-btn").forEach(function (b) {
-b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false");
+b.addEventListener("click", function () { switchTab(b.dataset.tab); });
+b.setAttribute("role", "tab");
+b.id = "tab-" + b.dataset.tab;
+b.setAttribute("aria-controls", "view-" + b.dataset.tab);
 });
 document.querySelectorAll(".panel-view").forEach(function (v) {
-v.classList.toggle("active", v.id === "view-" + name);
-});
-window.scrollTo({ top: 0, behavior: "smooth" });
-};
-document.querySelectorAll(".tab-btn").forEach(function (b) {
-b.addEventListener("click", function () { switchTab(b.dataset.tab); });
-});
-
-// ---------- Seg-control helper ----------
-var bindSeg = function (groupId) {
-var g = $(groupId);
-var btns = g.querySelectorAll("button");
-btns.forEach(function (b) {
-b.addEventListener("click", function () {
-btns.forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
-b.setAttribute("aria-pressed", "true");
-});
+v.setAttribute("role", "tabpanel");
+v.setAttribute("aria-labelledby", "tab-" + v.id.replace("view-", ""));
 });
 };
 var segVal = function (groupId) {
@@ -498,6 +490,30 @@ closeDlg($("dlgObjetivo"));
 save("Objetivo criado.");
 });
 
+// ---------- Guardar mais ----------
+var guardarId = null;
+var openGuardar = function (id) {
+var o = state.objetivos.find(function (x) { return x.id === id; });
+if (!o) return;
+guardarId = id;
+var sub = $("dlgGuardarSub");
+if (sub) sub.textContent = o.nome + " \u00b7 faltam " + fmtBRL(Math.max(0, o.alvo - o.guardado));
+setVal("guardarValor", "");
+openDlg("dlgGuardar");
+};
+var formGuardar = $("formGuardar");
+if (formGuardar) formGuardar.addEventListener("submit", function (e) {
+e.preventDefault();
+var o = state.objetivos.find(function (x) { return x.id === guardarId; });
+var campo = $("guardarValor");
+var v = campo ? Number(campo.value) : 0;
+if (!o) { closeDlg($("dlgGuardar")); return; }
+if (!(v > 0)) { toast("Informe um valor maior que zero."); return; }
+guardarId = null;
+o.guardado = r2(o.guardado + v);
+closeDlg($("dlgGuardar"));
+save("Valor guardado em " + o.nome + ".");
+});
 // ---------- Reserva ----------
 $("resAcumulado").addEventListener("change", function () {
 state.reserva = r2(Number(this.value) || 0);
@@ -511,7 +527,8 @@ var v = Number(this.value) || 0;
 if (id === "flashR") state.flash.rod = v;
 else if (id === "flashB") state.flash.bre = v;
 else state.gastoAlim = v;
-render();
+clearTimeout(flashTimer);
+flashTimer = setTimeout(render, 180);
 });
 $(id).addEventListener("change", function () { save(); });
 });
@@ -568,22 +585,23 @@ $("syncText").textContent = text;
 };
 var fillFbForm = function () {
 var c = fbCfg() || {};
-$("fbApiKey").value = c.apiKey || "";
-$("fbAuthDomain").value = c.authDomain || "";
-$("fbProjectId").value = c.projectId || "";
-$("fbAppId").value = c.appId || "";
-$("fbBucket").value = c.storageBucket || "";
-$("fbCoupleCode").value = c.coupleCode || "";
-$("fbEmail").value = c.email || "";
+setVal("fbApiKey", c.apiKey || "");
+setVal("fbAuthDomain", c.authDomain || "");
+setVal("fbProjectId", c.projectId || "");
+setVal("fbAppId", c.appId || "");
+setVal("fbBucket", c.storageBucket || "");
+setVal("fbCoupleCode", c.coupleCode || "");
+setVal("fbEmail", c.email || "");
 segSet("cfgUser", (c.user || "Rodrigo"));
 };
 var initSync = function () {
 var c = fbCfg();
 if (c && c.apiKey && c.projectId && c.appId) {
-setSync("warn", "Modo local — sem conexão com a nuvem");
-$("footerSync").textContent = "Dados salvos apenas neste dispositivo.";
+setSync("warn", "Conectando...");
+$("footerSync").textContent = "Verificando a sessão neste aparelho...";
 } else {
 setSync("idle", "Não configurado");
+$("footerSync").textContent = "Dados salvos apenas neste dispositivo.";
 }
 };
 $("btnSettings").addEventListener("click", fillFbForm);
@@ -613,12 +631,54 @@ render();
 };
 
 var doSync = function (mode) {
-var c = {
-apiKey: $("fbApiKey").value.trim(),
-authDomain: $("fbAuthDomain").value.trim(),
-projectId: $("fbProjectId").value.trim(),
-appId: $("fbAppId").value.trim(),
-storageBucket: $("fbBucket").value.trim()
+var cfg = {
+apiKey: val("fbApiKey"),
+authDomain: val("fbAuthDomain"),
+projectId: val("fbProjectId"),
+appId: val("fbAppId"),
+storageBucket: val("fbBucket")
+};
+var code = val("fbCoupleCode");
+var email = val("fbEmail");
+var passEl = $("fbPass");
+var pass = passEl ? passEl.value : "";
+var who = segVal("cfgUser") || "Rodrigo";
+if (!cfg.apiKey || !cfg.projectId || !cfg.appId) { toast("Preencha apiKey, projectId e appId."); return; }
+if (!code) { toast("Informe o cõdigo do casal."); return; }
+if (mode !== "google" && (!email || !pass)) { toast("Informe e-mail e senha, ou use o botão do Google."); return; }
+try {
+localStorage.setItem(FB_KEY, JSON.stringify({ apiKey: cfg.apiKey, authDomain: cfg.authDomain, projectId: cfg.projectId, appId: cfg.appId, storageBucket: cfg.storageBucket, coupleCode: code, user: who, email: email }));
+} catch (err) {}
+var botoes = ["btnFbConnect", "btnFbCreate", "btnFbGoogle"];
+var travarBotoes = function (on) {
+botoes.forEach(function (id) { var b = $(id); if (b) b.disabled = !!on; });
+};
+travarBotoes(true);
+setSync("warn", "Conectando...");
+fbConnect(
+{ config: cfg, email: email, password: pass, mode: mode, coupleCode: code, user: who },
+{
+onStatus: function (kind, text) {
+if (kind === "ok") { setSync("ok", "Sincronizado"); $("footerSync").textContent = "Sincronizado em tempo real entre os aparelhos."; }
+else if (kind === "connecting") setSync("warn", "Conectando...");
+else { setSync("err", text || "Erro de conexão"); $("footerSync").textContent = "Dados salvos apenas neste dispositivo."; }
+},
+onState: applyRemote,
+getLocalState: function () { return state; },
+onMigrated: function () { toast("Seus lançamentos foram enviados para a nuvem."); }
+}
+).then(function (res) {
+travarBotoes(false);
+if (!res) { toast("Conclua o login na janela do Google."); return; }
+setVal("fbPass", "");
+var dlg = $("dlgConfig");
+if (dlg) { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); }
+toast("Conectado. Sincronizando em tempo real.");
+}).catch(function (err) {
+travarBotoes(false);
+setSync("err", "Erro de conexão");
+toast(err && err.message ? err.message : "Falha ao conectar.");
+});
 };
 var code = $("fbCoupleCode").value.trim();
 var email = $("fbEmail").value.trim();
@@ -652,37 +712,47 @@ toast(err && err.message ? err.message : "Falha ao conectar.");
 });
 };
 
-$("btnFbConnect").addEventListener("click", function () { doSync("in"); });
-$("btnFbCreate").addEventListener("click", function () { doSync("up"); });
-$("btnFbGoogle").addEventListener("click", function () { doSync("google"); });
-$("btnFbDisconnect").addEventListener("click", function () {
+bind("btnFbConnect", function () { doSync("in"); });
+bind("btnFbCreate", function () { doSync("up"); });
+bind("btnFbGoogle", function () { doSync("google"); });
+bind("btnFbDisconnect", function () {
 try { localStorage.removeItem(FB_KEY); } catch (e) {}
-fillFbForm();
+try { fbDisconnect(); } catch (e) {}
 setSync("idle", "Não configurado");
 $("footerSync").textContent = "Dados salvos apenas neste dispositivo.";
-toast("Configuração do Firebase removida. Seus dados continuam no aparelho.");
+toast("Desconectado. Recarregando...");
+setTimeout(function () { location.reload(); }, 800);
 });
 initSync();
-$("btnFbDisconnect").addEventListener("click", function () { try { fbDisconnect(); } catch (e) {} });
+
 var savedFb = fbCfg();
 if (savedFb && savedFb.apiKey && savedFb.projectId && savedFb.appId && savedFb.coupleCode) {
 fbResume(
 { config: { apiKey: savedFb.apiKey, authDomain: savedFb.authDomain, projectId: savedFb.projectId, appId: savedFb.appId, storageBucket: savedFb.storageBucket }, coupleCode: savedFb.coupleCode },
 {
 onStatus: function (kind, text) {
-if (kind === "ok") setSync("ok", "Sincronizado");
-else if (kind === "err" || kind === "error") setSync("err", text || "Erro de conexao");
+if (kind === "ok") { setSync("ok", "Sincronizado"); $("footerSync").textContent = "Sincronizado em tempo real entre os aparelhos."; }
+else if (kind === "connecting") setSync("warn", "Conectando...");
+else setSync("err", text || "Erro de conexão");
 },
 onState: applyRemote,
 getLocalState: function () { return state; }
 }
 ).then(function (ok) {
-if (ok) toast("Sessao restaurada.");
+
 }).catch(function () {});
 }
 
 // ---------- Init ----------
 state = load();
-if (!state.salarios) state = defaults();
-save();
+if (!state) state = defaults();
+if (!state.salarios) state.salarios = { rod: 0, bre: 0 };
+if (!state.flash) state.flash = { rod: 0, bre: 0 };
+["despesas", "compras", "objetivos", "historico"].forEach(function (k) {
+if (!Array.isArray(state[k])) state[k] = [];
+});
+if (typeof state.reserva !== "number") state.reserva = Number(state.reserva) || 0;
+if (typeof state.gastoAlim !== "number") state.gastoAlim = Number(state.gastoAlim) || 0;
+if (typeof state.mes !== "string" || !state.mes) state.mes = defaults().mes;
+render();
 })();
