@@ -56,9 +56,6 @@ async function boot(cfg) {
   var app = appMod.getApps().filter(function (a) { return a.name === name; })[0]
     || appMod.initializeApp(cfg, name);
   var auth = authMod.getAuth(app);
-  try {
-    await authMod.setPersistence(auth, authMod.browserLocalPersistence);
-  } catch (e) { }
   var db;
   try {
     db = fsMod.initializeFirestore(app, {
@@ -117,7 +114,7 @@ async function attach(env, coupleCode, handlers) {
         historico: data.flash
       };
       if (conf) out.config = conf;
-      try { onState(out); } catch (e) { }
+      onState(out);
       ctx.stateApplied = true;
       onStatus("ok", "Sincronizado");
       tryMigrate();
@@ -148,7 +145,6 @@ async function attach(env, coupleCode, handlers) {
       data[col] = arr;
       ctx.ids[col] = arr.map(function (x) { return x.id; });
       ctx.seen[col] = true;
-      onStatus("ok", "Sincronizado");
       seen[col] = true;
       emit();
     }, function (err) {
