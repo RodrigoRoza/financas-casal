@@ -413,7 +413,7 @@ $(groupId).querySelectorAll("button").forEach(function (b) {
 b.setAttribute("aria-pressed", b.dataset.val === val ? "true" : "false");
 });
 };
-["despTipo", "cmpCartao", "cmpTipo"].forEach(bindSeg);
+["despTipo", "cmpCartao", "cmpTipo", "cfgUser"].forEach(bindSeg);
 
 // ---------- Despesa modal ----------
 var editingDespId = null;

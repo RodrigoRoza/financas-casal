@@ -25,10 +25,7 @@ mes: "Maio de 2025",
 salarios: { rod: 3300, bre: 2300 },
 flash: { rod: 915.80, bre: 830 },
 gastoAlim: 0,
-historico: [
-{ id: uid(), mes: "Abril de 2025", flashTotal: 1745.80, gastoAlim: 1620.40 },
-{ id: uid(), mes: "Março de 2025", flashTotal: 1745.80, gastoAlim: 1880.10 }
-],
+historico: [],
 despesas: [
 { id: uid(), nome: "Financiamento do apartamento", valor: 1694.00, tipo: "shared" },
 { id: uid(), nome: "Condomínio", valor: 656.57, tipo: "shared" },
@@ -40,18 +37,9 @@ despesas: [
 { id: uid(), nome: "Celular (Rodrigo)", valor: 50.00, tipo: "rod" },
 { id: uid(), nome: "Celular (Brenda)", valor: 70.00, tipo: "bre" }
 ],
-compras: [
-{ id: uid(), desc: "Supermercado", valor: 620.00, cartao: "rod", tipo: "shared" },
-{ id: uid(), desc: "Farmácia", valor: 85.40, cartao: "bre", tipo: "shared" },
-{ id: uid(), desc: "Roupa de inverno", valor: 240.00, cartao: "bre", tipo: "bre" },
-{ id: uid(), desc: "Academia", valor: 99.90, cartao: "rod", tipo: "rod" }
-],
-objetivos: [
-{ id: uid(), nome: "Viagem Nordeste", alvo: 6000, guardado: 2100 },
-{ id: uid(), nome: "Reforma da cozinha", alvo: 15000, guardado: 4300 },
-{ id: uid(), nome: "Investimento", alvo: 10000, guardado: 3650 }
-],
-reserva: 4200
+compras: [],
+objetivos: [],
+reserva: 0
 };
 };
 // ---------- Calculations ----------
