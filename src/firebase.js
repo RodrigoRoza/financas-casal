@@ -114,7 +114,7 @@ async function attach(env, coupleCode, handlers) {
         historico: data.flash
       };
       if (conf) out.config = conf;
-      onState(out);
+      try { onState(out); } catch (e) { }
       ctx.stateApplied = true;
       onStatus("ok", "Sincronizado");
       tryMigrate();
@@ -145,6 +145,7 @@ async function attach(env, coupleCode, handlers) {
       data[col] = arr;
       ctx.ids[col] = arr.map(function (x) { return x.id; });
       ctx.seen[col] = true;
+      onStatus("ok", "Sincronizado");
       seen[col] = true;
       emit();
     }, function (err) {

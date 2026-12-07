@@ -608,7 +608,7 @@ $("btnSettings").addEventListener("click", fillFbForm);
 var applyingRemote = false;
 
 var applyRemote = function (remote) {
-if (!remote) return;
+if (!remote || !state) return;
 applyingRemote = true;
 try {
 if (Array.isArray(remote.despesas)) state.despesas = remote.despesas;
@@ -725,6 +725,18 @@ setTimeout(function () { location.reload(); }, 800);
 });
 initSync();
 
+// ---------- Init ----------
+state = load();
+if (!state) state = defaults();
+if (!state.salarios) state.salarios = { rod: 0, bre: 0 };
+if (!state.flash) state.flash = { rod: 0, bre: 0 };
+["despesas", "compras", "objetivos", "historico"].forEach(function (k) {
+if (!Array.isArray(state[k])) state[k] = [];
+});
+if (typeof state.reserva !== "number") state.reserva = Number(state.reserva) || 0;
+if (typeof state.gastoAlim !== "number") state.gastoAlim = Number(state.gastoAlim) || 0;
+if (typeof state.mes !== "string" || !state.mes) state.mes = defaults().mes;
+save();
 var savedFb = fbCfg();
 if (savedFb && savedFb.apiKey && savedFb.projectId && savedFb.appId && savedFb.coupleCode) {
 fbResume(
@@ -743,16 +755,4 @@ getLocalState: function () { return state; }
 }).catch(function () {});
 }
 
-// ---------- Init ----------
-state = load();
-if (!state) state = defaults();
-if (!state.salarios) state.salarios = { rod: 0, bre: 0 };
-if (!state.flash) state.flash = { rod: 0, bre: 0 };
-["despesas", "compras", "objetivos", "historico"].forEach(function (k) {
-if (!Array.isArray(state[k])) state[k] = [];
-});
-if (typeof state.reserva !== "number") state.reserva = Number(state.reserva) || 0;
-if (typeof state.gastoAlim !== "number") state.gastoAlim = Number(state.gastoAlim) || 0;
-if (typeof state.mes !== "string" || !state.mes) state.mes = defaults().mes;
-render();
 })();
