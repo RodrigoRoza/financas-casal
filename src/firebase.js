@@ -56,6 +56,9 @@ async function boot(cfg) {
   var app = appMod.getApps().filter(function (a) { return a.name === name; })[0]
     || appMod.initializeApp(cfg, name);
   var auth = authMod.getAuth(app);
+  try {
+    await authMod.setPersistence(auth, authMod.browserLocalPersistence);
+  } catch (e) { }
   var db;
   try {
     db = fsMod.initializeFirestore(app, {
