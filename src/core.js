@@ -21,22 +21,12 @@ var KEY = "financas-casal-rb-v1";
 var defaults = function () {
 return {
 inicializado: true,
-mes: "Maio de 2025",
-salarios: { rod: 3300, bre: 2300 },
-flash: { rod: 915.80, bre: 830 },
+mes: "Mês de referência",
+salarios: { rod: 0, bre: 0 },
+flash: { rod: 0, bre: 0 },
 gastoAlim: 0,
 historico: [],
-despesas: [
-{ id: uid(), nome: "Financiamento do apartamento", valor: 1694.00, tipo: "shared" },
-{ id: uid(), nome: "Condomínio", valor: 656.57, tipo: "shared" },
-{ id: uid(), nome: "Energia elétrica", valor: 180.00, tipo: "shared" },
-{ id: uid(), nome: "Internet residencial", valor: 115.00, tipo: "shared" },
-{ id: uid(), nome: "Vaga de moto", valor: 16.00, tipo: "rod" },
-{ id: uid(), nome: "Total Pass (Rodrigo)", valor: 109.90, tipo: "rod" },
-{ id: uid(), nome: "Total Pass (Brenda)", valor: 109.90, tipo: "bre" },
-{ id: uid(), nome: "Celular (Rodrigo)", valor: 50.00, tipo: "rod" },
-{ id: uid(), nome: "Celular (Brenda)", valor: 70.00, tipo: "bre" }
-],
+despesas: [],
 compras: [],
 objetivos: [],
 reserva: 0

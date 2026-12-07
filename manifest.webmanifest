@@ -1,0 +1,15 @@
+{
+  "name": "Financas do Casal",
+  "short_name": "Financas",
+  "description": "Controle de renda, contas e reservas do casal.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F1419",
+  "theme_color": "#0F1419",
+  "icons": [
+    { "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

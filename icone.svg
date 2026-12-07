@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Financas do Casal">
+  <rect width="512" height="512" rx="112" fill="#0F1419"/>
+  <circle cx="200" cy="256" r="92" fill="#5B8FB9" fill-opacity="0.92"/>
+  <circle cx="312" cy="256" r="92" fill="#C97B84" fill-opacity="0.92"/>
+  <path d="M256 172a84 84 0 0 1 0 168 84 84 0 0 1 0-168z" fill="#7BA05B"/>
+</svg>
